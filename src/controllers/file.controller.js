@@ -3,6 +3,7 @@ const { storageManager } = require("../storage");
 const ApiResponse = require("../utils/apiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { validateFileInput } = require("../utils/validator");
+const NotifyAwsBgJobController = require("./notifyAwsBgJob");
 
 class FileController {
   /**
@@ -29,6 +30,19 @@ class FileController {
   static createFile = asyncHandler(async (req, res) => {
     const validatedData = validateFileInput(req.body);
     const file = await FileService.createFile(req.user._id, validatedData);
+
+    // Trigger AWS background job with the download URL
+    try {
+      await NotifyAwsBgJobController.triggerAwsBgJob({
+        downloadUrl: file.downloadUrl,
+        fileId: file._id,
+        userId: req.user._id,
+        fileName: file.name,
+        fileType: file.type,
+      });
+    } catch (bgError) {
+      console.error("[AWS-BG-JOB] Failed to notify background job:", bgError.message);
+    }
 
     return ApiResponse.success(
       res,
