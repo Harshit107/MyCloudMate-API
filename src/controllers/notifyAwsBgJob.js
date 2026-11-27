@@ -1,5 +1,6 @@
 const asyncHandler = require("../utils/asyncHandler");
 const ApiResponse = require("../utils/apiResponse");
+const { AWS_BG_JOB_API_URL } = require("../constants");
 
 /**
  * Controller & dispatcher for AWS Background Jobs
@@ -7,7 +8,7 @@ const ApiResponse = require("../utils/apiResponse");
 class NotifyAwsBgJobController {
   /**
    * Dispatches the AWS background job with the uploaded file downloadUrl.
-   * For now, the AWS API call is left blank as requested.
+   * Calls the configured background job API (default: http://localhost:3000/api/v1/uploaded/file)
    *
    * @param {Object} params
    * @param {string} params.downloadUrl - Download URL of the uploaded file
@@ -15,26 +16,59 @@ class NotifyAwsBgJobController {
    * @param {string} [params.userId] - User ID who uploaded the file
    * @param {string} [params.fileName] - Original file name
    * @param {string} [params.fileType] - File MIME/extension type
+   * @param {string} [params.apiUrl] - Optional override for API URL
    * @returns {Promise<Object>} Job response payload
    */
-  static async triggerAwsBgJob({ downloadUrl, fileId, userId, fileName, fileType } = {}) {
-    console.log(`[AWS-BG-JOB] Triggering AWS background job for: ${downloadUrl || "unknown"}`);
+  static async triggerAwsBgJob({ downloadUrl, fileId, userId, fileName, fileType, apiUrl } = {}) {
+    const targetUrl = apiUrl || AWS_BG_JOB_API_URL;
+    console.log(`[AWS-BG-JOB] Triggering AWS background job at ${targetUrl} for: ${downloadUrl || "unknown"}`);
 
-    // =========================================================================
-    // TODO: AWS API Call (e.g. AWS Lambda invoke, SQS sendMessage, ECS task)
-    // Left blank for now as requested.
-    // =========================================================================
-    const awsApiResponse = null;
+    const payload = {
+      downloadUrl,
+      fileId,
+      userId,
+      fileName,
+      fileType,
+    };
+
+    let awsApiResponse = null;
+    let error = null;
+    let notified = false;
+
+    try {
+      const response = await fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        awsApiResponse = await response.json();
+      } else {
+        const text = await response.text();
+        awsApiResponse = text ? { raw: text } : null;
+      }
+
+      notified = response.ok;
+    } catch (err) {
+      error = err.message;
+      console.error(`[AWS-BG-JOB] Error calling background job API at ${targetUrl}:`, err.message);
+    }
 
     return {
-      success: true,
-      notified: true,
+      success: !error && notified,
+      notified,
+      targetUrl,
       downloadUrl,
       fileId,
       userId,
       fileName,
       fileType,
       awsApiResponse,
+      error,
       timestamp: new Date().toISOString(),
     };
   }
