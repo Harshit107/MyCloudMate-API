@@ -31,6 +31,13 @@ class FileController {
     const validatedData = validateFileInput(req.body);
     const file = await FileService.createFile(req.user._id, validatedData);
 
+    console.log(`\n[FILE-CREATE] ✔ File metadata created successfully:`);
+    console.log(`  • ID:          ${file._id}`);
+    console.log(`  • Name:        ${file.name}`);
+    console.log(`  • Type:        ${file.type}`);
+    console.log(`  • Size:        ${file.size}`);
+    console.log(`  • DownloadUrl: ${file.downloadUrl}`);
+
     // Trigger AWS background job with the download URL
     try {
       await NotifyAwsBgJobController.triggerAwsBgJob({
@@ -123,12 +130,24 @@ class FileController {
       urls = [rawUrls.trim()];
     }
 
+    console.log(`\n================ [COMPRESSION-CALLBACK: INBOUND] ================`);
+    console.log(`[COMPRESSION-CALLBACK] <<< Received compressed files callback:`);
+    console.log(`  • File ID:       ${fileId}`);
+    console.log(`  • User ID:       ${userId}`);
+    console.log(`  • File Type:     ${fileType || "unchanged"}`);
+    console.log(`  • URLs Count:    ${urls.length}`);
+    urls.forEach((u, i) => console.log(`     [${i + 1}] ${u}`));
+    console.log(`-----------------------------------------------------------------`);
+
     const updatedFile = await FileService.saveCompressedFiles({
       userId,
       fileId,
       urls,
       fileType,
     });
+
+    console.log(`[COMPRESSION-CALLBACK] ✔ Successfully updated MongoDB for file "${updatedFile.name || "N/A"}" (_id: ${updatedFile._id})`);
+    console.log(`=================================================================\n`);
 
     return ApiResponse.success(
       res,

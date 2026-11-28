@@ -21,7 +21,16 @@ class NotifyAwsBgJobController {
    */
   static async triggerAwsBgJob({ downloadUrl, fileId, userId, fileName, fileType, apiUrl } = {}) {
     const targetUrl = apiUrl || AWS_BG_JOB_API_URL;
-    console.log(`[AWS-BG-JOB] Triggering AWS background job at ${targetUrl} for: ${downloadUrl || "unknown"}`);
+    const startTime = Date.now();
+
+    console.log(`\n================== [AWS-BG-JOB: OUTBOUND] ==================`);
+    console.log(`[AWS-BG-JOB] >>> Dispatching job to worker: ${targetUrl}`);
+    console.log(`  • File ID:      ${fileId || "N/A"}`);
+    console.log(`  • User ID:      ${userId || "N/A"}`);
+    console.log(`  • File Name:    ${fileName || "N/A"}`);
+    console.log(`  • File Type:    ${fileType || "N/A"}`);
+    console.log(`  • Download URL: ${downloadUrl || "unknown"}`);
+    console.log(`------------------------------------------------------------`);
 
     const payload = {
       downloadUrl,
@@ -44,6 +53,7 @@ class NotifyAwsBgJobController {
         body: JSON.stringify(payload),
       });
 
+      const durationMs = Date.now() - startTime;
       const contentType = response.headers.get("content-type") || "";
       if (contentType.includes("application/json")) {
         awsApiResponse = await response.json();
@@ -53,10 +63,24 @@ class NotifyAwsBgJobController {
       }
 
       notified = response.ok;
+
+      if (response.ok) {
+        console.log(`[AWS-BG-JOB] ✔ Worker responded with HTTP ${response.status} (in ${durationMs}ms)`);
+        console.log(`  • Worker Response:`, awsApiResponse);
+      } else {
+        console.warn(`[AWS-BG-JOB] ⚠ Worker returned HTTP error ${response.status} (in ${durationMs}ms)`);
+        console.warn(`  • Response:`, awsApiResponse);
+      }
     } catch (err) {
+      const durationMs = Date.now() - startTime;
       error = err.message;
-      console.error(`[AWS-BG-JOB] Error calling background job API at ${targetUrl}:`, err.message);
+      console.error(`[AWS-BG-JOB] ✘ Failed to contact background worker at ${targetUrl} (after ${durationMs}ms)`);
+      console.error(`  • Reason: ${err.message}`);
+      if (err.message.includes("ECONNREFUSED")) {
+        console.error(`  • Hint: The worker service is not running or port is closed on ${targetUrl}`);
+      }
     }
+    console.log(`============================================================\n`);
 
     return {
       success: !error && notified,
