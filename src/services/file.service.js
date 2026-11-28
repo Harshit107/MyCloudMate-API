@@ -139,7 +139,7 @@ class FileService {
   /**
    * Save compressed file URLs from background job or external client
    * @param {object} params
-   * @param {string} params.userId
+   * @param {string} [params.userId]
    * @param {string} params.fileId
    * @param {string[]} params.urls
    * @param {string} [params.fileType]
@@ -155,7 +155,12 @@ class FileService {
       throw AppError.badRequest("urls must be an array of URLs", "INVALID_URLS");
     }
 
-    const file = await FileData.findOne({ _id: fileId, userId, isDeleted: false });
+    // Try finding by fileId and userId, fallback to fileId
+    let file = await FileData.findOne({ _id: fileId, userId, isDeleted: false });
+    if (!file) {
+      file = await FileData.findOne({ _id: fileId, isDeleted: false });
+    }
+
     if (!file) {
       throw AppError.notFound("File not found or unauthorized", "FILE_NOT_FOUND");
     }
@@ -166,7 +171,36 @@ class FileService {
       file.type = fileType;
     }
 
+    if (typeof file.markModified === "function") {
+      file.markModified("compresendFile");
+      file.markModified("compressedFiles");
+    }
     await file.save();
+    return file;
+  }
+
+  /**
+   * Get single file by ID
+   * @param {string} fileId
+   * @param {string} [userId]
+   */
+  static async getFileById(fileId, userId) {
+    if (!fileId) {
+      throw AppError.badRequest("fileId is required", "MISSING_FILE_ID");
+    }
+
+    let file = null;
+    if (userId) {
+      file = await FileData.findOne({ _id: fileId, userId, isDeleted: false });
+    }
+    if (!file) {
+      file = await FileData.findOne({ _id: fileId, isDeleted: false });
+    }
+
+    if (!file) {
+      throw AppError.notFound("File not found", "FILE_NOT_FOUND");
+    }
+
     return file;
   }
 }

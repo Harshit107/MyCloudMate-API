@@ -118,13 +118,20 @@ class FileController {
       req.body.compressedUrls ||
       req.body.compressedFiles ||
       req.body.compresendFile ||
-      req.body.files;
+      req.body.files ||
+      req.body.data?.urls ||
+      req.body.data?.compressedFiles ||
+      req.body.data?.compresendFile;
     const fileType = req.body.fileType || req.body.type;
 
     let urls = [];
     if (Array.isArray(rawUrls)) {
       urls = rawUrls
-        .map((item) => (typeof item === "string" ? item : item?.url || String(item)))
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : item?.url || item?.downloadUrl || item?.link || String(item)
+        )
         .filter((url) => Boolean(url && typeof url === "string"));
     } else if (typeof rawUrls === "string" && rawUrls.trim()) {
       urls = [rawUrls.trim()];
@@ -133,7 +140,7 @@ class FileController {
     console.log(`\n================ [COMPRESSION-CALLBACK: INBOUND] ================`);
     console.log(`[COMPRESSION-CALLBACK] <<< Received compressed files callback:`);
     console.log(`  • File ID:       ${fileId}`);
-    console.log(`  • User ID:       ${userId}`);
+    console.log(`  • User ID:       ${userId || "N/A"}`);
     console.log(`  • File Type:     ${fileType || "unchanged"}`);
     console.log(`  • URLs Count:    ${urls.length}`);
     urls.forEach((u, i) => console.log(`     [${i + 1}] ${u}`));
@@ -154,6 +161,24 @@ class FileController {
       "Compressed file URLs saved successfully",
       updatedFile,
       200
+    );
+  });
+
+  /**
+   * GET /file/single/:fileId
+   * GET /file/detail/:fileId
+   */
+  static getFileById = asyncHandler(async (req, res) => {
+    const { fileId } = req.params;
+    const userId = req.user?._id;
+    const file = await FileService.getFileById(fileId, userId);
+
+    return ApiResponse.success(
+      res,
+      "File retrieved successfully",
+      file,
+      200,
+      { file }
     );
   });
 }

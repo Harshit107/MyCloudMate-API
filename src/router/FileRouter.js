@@ -9,6 +9,9 @@ router.post("/presigned-url", userAuth, FileController.getPresignedUrl);
 router.post("/create", userAuth, FileController.createFile);
 router.post("/notify-aws-job", userAuth, NotifyAwsBgJobController.notifyAwsBgJob);
 router.get("/get", userAuth, FileController.getFiles);
+router.get("/single/:fileId", userAuth, FileController.getFileById);
+router.get("/detail/:fileId", userAuth, FileController.getFileById);
+router.get("/public/:fileId", FileController.getFileById);
 router.post("/delete", userAuth, FileController.deleteFile);
 router.post("/share", userAuth, FileController.shareFile);
 
