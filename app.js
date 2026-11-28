@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const errorHandler = require("./src/middlewares/error.middleware");
@@ -6,7 +7,7 @@ const ApiResponse = require("./src/utils/apiResponse");
 const DOMAINS = require("./src/config/domain");
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3011;
 
 app.set("trust proxy", 1);
 
@@ -18,6 +19,8 @@ const allowedOrigins = [
   "https://mycloudmate.harshit107.in",
   "http://mycloudmate.harshit107.in",
   "https://account.harshit107.online",
+  "http://localhost:3010",
+  "http://localhost:3011",
   "http://localhost:3000",
   "http://localhost:3001",
   "http://localhost:5173",
@@ -56,6 +59,7 @@ const fileRouter = require("./src/router/FileRouter");
 app.use("/users", userRouter);
 app.use("/project", projectRouter);
 app.use("/file", fileRouter);
+app.use("/api/v1/file", fileRouter);
 
 // Health check endpoints
 app.get(["/startserver", "/startServer"], (req, res) => {

@@ -12,4 +12,10 @@ router.get("/get", userAuth, FileController.getFiles);
 router.post("/delete", userAuth, FileController.deleteFile);
 router.post("/share", userAuth, FileController.shareFile);
 
+// ======================= External Worker / Compression Endpoints =======================
+// Callable by external clients with { userId, fileId, urls (5 URLs), fileType }
+router.post("/compressed", FileController.saveCompressedFiles);
+router.post("/compressed-urls", FileController.saveCompressedFiles);
+router.post("/update-compressed", FileController.saveCompressedFiles);
+
 module.exports = router;

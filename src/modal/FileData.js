@@ -26,6 +26,14 @@ const FileSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
+    compresendFile: {
+        type: [String],
+        default: [],
+    },
+    compressedFiles: {
+        type: [String],
+        default: [],
+    },
     size: {
         type: String,
         required: true,

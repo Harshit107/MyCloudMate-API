@@ -97,6 +97,46 @@ class FileController {
 
     return ApiResponse.success(res, "File shared successfully via email", result, 200);
   });
+
+  /**
+   * POST /file/compressed
+   * POST /file/compressed-urls
+   * Endpoint for external clients and background workers to save compressed URLs
+   */
+  static saveCompressedFiles = asyncHandler(async (req, res) => {
+    const userId = req.body.userId || req.user?._id;
+    const fileId = req.body.fileId || req.body._id;
+    const rawUrls =
+      req.body.urls ||
+      req.body.compressedUrls ||
+      req.body.compressedFiles ||
+      req.body.compresendFile ||
+      req.body.files;
+    const fileType = req.body.fileType || req.body.type;
+
+    let urls = [];
+    if (Array.isArray(rawUrls)) {
+      urls = rawUrls
+        .map((item) => (typeof item === "string" ? item : item?.url || String(item)))
+        .filter((url) => Boolean(url && typeof url === "string"));
+    } else if (typeof rawUrls === "string" && rawUrls.trim()) {
+      urls = [rawUrls.trim()];
+    }
+
+    const updatedFile = await FileService.saveCompressedFiles({
+      userId,
+      fileId,
+      urls,
+      fileType,
+    });
+
+    return ApiResponse.success(
+      res,
+      "Compressed file URLs saved successfully",
+      updatedFile,
+      200
+    );
+  });
 }
 
 module.exports = FileController;

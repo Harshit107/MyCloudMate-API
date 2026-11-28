@@ -135,6 +135,40 @@ class FileService {
       messageId: emailResult.data?.messageId,
     };
   }
+
+  /**
+   * Save compressed file URLs from background job or external client
+   * @param {object} params
+   * @param {string} params.userId
+   * @param {string} params.fileId
+   * @param {string[]} params.urls
+   * @param {string} [params.fileType]
+   */
+  static async saveCompressedFiles({ userId, fileId, urls, fileType }) {
+    if (!fileId) {
+      throw AppError.badRequest("fileId is required", "MISSING_FILE_ID");
+    }
+    if (!userId) {
+      throw AppError.badRequest("userId is required", "MISSING_USER_ID");
+    }
+    if (!urls || !Array.isArray(urls)) {
+      throw AppError.badRequest("urls must be an array of URLs", "INVALID_URLS");
+    }
+
+    const file = await FileData.findOne({ _id: fileId, userId, isDeleted: false });
+    if (!file) {
+      throw AppError.notFound("File not found or unauthorized", "FILE_NOT_FOUND");
+    }
+
+    file.compresendFile = urls;
+    file.compressedFiles = urls;
+    if (fileType) {
+      file.type = fileType;
+    }
+
+    await file.save();
+    return file;
+  }
 }
 
 module.exports = FileService;
