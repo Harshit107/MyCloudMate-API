@@ -110,39 +110,100 @@ class FileController {
    * POST /file/compressed-urls
    * Endpoint for external clients and background workers to save compressed URLs
    */
+  /**
+   * Dynamically extracts and normalizes URLs from any structure:
+   * arrays, objects with .url, key-value maps, comma-separated strings, etc.
+   * @param {object} body
+   * @returns {string[]}
+   */
+  static extractNormalizedUrls(body = {}) {
+    const candidate =
+      body.urls ||
+      body.compressedUrls ||
+      body.compressedFiles ||
+      body.compresendFile ||
+      body.files ||
+      body.images ||
+      body.variants ||
+      body.outputUrls ||
+      body.output ||
+      body.compressed ||
+      body.compressedImages ||
+      body.data?.urls ||
+      body.data?.compressedFiles ||
+      body.data?.compresendFile ||
+      body.data?.files ||
+      body.data?.images ||
+      body.data?.variants ||
+      body.data?.output;
+
+    let collected = [];
+
+    if (Array.isArray(candidate)) {
+      for (const item of candidate) {
+        if (typeof item === "string" && item.trim()) {
+          collected.push(item.trim());
+        } else if (item && typeof item === "object") {
+          const u =
+            item.url ||
+            item.downloadUrl ||
+            item.link ||
+            item.src ||
+            item.uri ||
+            item.path;
+          if (typeof u === "string" && u.trim()) {
+            collected.push(u.trim());
+          }
+        }
+      }
+    } else if (candidate && typeof candidate === "object") {
+      // Key-value map, e.g. { "1080p": "https://...", "thumb": "https://..." }
+      for (const val of Object.values(candidate)) {
+        if (typeof val === "string" && val.trim()) {
+          collected.push(val.trim());
+        } else if (val && typeof val === "object") {
+          const u = val.url || val.downloadUrl || val.link || val.src;
+          if (typeof u === "string" && u.trim()) {
+            collected.push(u.trim());
+          }
+        }
+      }
+    } else if (typeof candidate === "string" && candidate.trim()) {
+      if (candidate.includes(",")) {
+        collected = candidate
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else {
+        collected = [candidate.trim()];
+      }
+    }
+
+    // Deduplicate while preserving order
+    return Array.from(
+      new Set(
+        collected.filter((u) => Boolean(u && typeof u === "string" && u.length > 0))
+      )
+    );
+  }
+
+  /**
+   * POST /file/compressed
+   * POST /file/compressed-urls
+   * Endpoint for external clients and background workers to save compressed URLs
+   */
   static saveCompressedFiles = asyncHandler(async (req, res) => {
     const userId = req.body.userId || req.user?._id;
     const fileId = req.body.fileId || req.body._id;
-    const rawUrls =
-      req.body.urls ||
-      req.body.compressedUrls ||
-      req.body.compressedFiles ||
-      req.body.compresendFile ||
-      req.body.files ||
-      req.body.data?.urls ||
-      req.body.data?.compressedFiles ||
-      req.body.data?.compresendFile;
     const fileType = req.body.fileType || req.body.type;
-
-    let urls = [];
-    if (Array.isArray(rawUrls)) {
-      urls = rawUrls
-        .map((item) =>
-          typeof item === "string"
-            ? item
-            : item?.url || item?.downloadUrl || item?.link || String(item)
-        )
-        .filter((url) => Boolean(url && typeof url === "string"));
-    } else if (typeof rawUrls === "string" && rawUrls.trim()) {
-      urls = [rawUrls.trim()];
-    }
+    const urls = FileController.extractNormalizedUrls(req.body);
 
     console.log(`\n================ [COMPRESSION-CALLBACK: INBOUND] ================`);
     console.log(`[COMPRESSION-CALLBACK] <<< Received compressed files callback:`);
     console.log(`  • File ID:       ${fileId}`);
     console.log(`  • User ID:       ${userId || "N/A"}`);
     console.log(`  • File Type:     ${fileType || "unchanged"}`);
-    console.log(`  • URLs Count:    ${urls.length}`);
+    console.log(`  • Dynamic URLs:  ${urls.length} received`);
     urls.forEach((u, i) => console.log(`     [${i + 1}] ${u}`));
     console.log(`-----------------------------------------------------------------`);
 

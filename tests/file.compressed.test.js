@@ -139,3 +139,49 @@ test("FileController.saveCompressedFiles handles external client payload cleanly
     FileService.saveCompressedFiles = originalSaveCompressed;
   }
 });
+
+test("FileController.extractNormalizedUrls dynamically parses arbitrary shapes & counts", () => {
+  // Test 1: Arbitrary count (7 URLs)
+  const result1 = FileController.extractNormalizedUrls({
+    urls: [
+      "https://cdn.example.com/v1.jpg",
+      "https://cdn.example.com/v2.jpg",
+      "https://cdn.example.com/v3.jpg",
+      "https://cdn.example.com/v4.jpg",
+      "https://cdn.example.com/v5.jpg",
+      "https://cdn.example.com/v6.jpg",
+      "https://cdn.example.com/v7.jpg",
+    ],
+  });
+  assert.strictEqual(result1.length, 7);
+
+  // Test 2: Array of objects with .url or .downloadUrl
+  const result2 = FileController.extractNormalizedUrls({
+    compressedImages: [
+      { url: "https://cdn.example.com/1080p.jpg", resolution: "1080p" },
+      { downloadUrl: "https://cdn.example.com/720p.jpg", resolution: "720p" },
+      { link: "https://cdn.example.com/thumb.jpg", resolution: "thumb" },
+    ],
+  });
+  assert.strictEqual(result2.length, 3);
+  assert.strictEqual(result2[0], "https://cdn.example.com/1080p.jpg");
+  assert.strictEqual(result2[1], "https://cdn.example.com/720p.jpg");
+  assert.strictEqual(result2[2], "https://cdn.example.com/thumb.jpg");
+
+  // Test 3: Key-value dictionary / map
+  const result3 = FileController.extractNormalizedUrls({
+    variants: {
+      fhd: "https://cdn.example.com/fhd.webp",
+      hd: "https://cdn.example.com/hd.webp",
+      sd: "https://cdn.example.com/sd.webp",
+      thumbnail: "https://cdn.example.com/thumbnail.webp",
+    },
+  });
+  assert.strictEqual(result3.length, 4);
+
+  // Test 4: Comma-separated string with deduplication
+  const result4 = FileController.extractNormalizedUrls({
+    urls: "https://cdn.example.com/a.jpg, https://cdn.example.com/b.jpg, https://cdn.example.com/a.jpg",
+  });
+  assert.strictEqual(result4.length, 2);
+});
